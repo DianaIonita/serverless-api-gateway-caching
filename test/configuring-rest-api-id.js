@@ -1,4 +1,5 @@
 const APP_ROOT = '..';
+const { rejects } = require('node:assert/strict');
 const given = require(`${APP_ROOT}/test/steps/given`);
 const expect = require('chai').expect;
 const { restApiExists, retrieveRestApiId } = require(`${APP_ROOT}/src/restApiId`);
@@ -92,5 +93,13 @@ describe('Finding the REST API', () => {
         expect(result).to.be.false;
       });
     });
+  });
+
+  it('surfaces the CloudFormation error when a deployed REST API ID cannot be looked up', async () => {
+    const serverless = given.a_serverless_instance().forStage('dev').withApiGatewayCachingConfig();
+    const error = new Error('CloudFormation access denied');
+    serverless.providers.aws.request = async () => { throw error; };
+
+    await rejects(retrieveRestApiId(serverless, new ApiGatewayCachingSettings(serverless)), (received) => received === error);
   });
 });

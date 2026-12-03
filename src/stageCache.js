@@ -1,4 +1,5 @@
 const isEmpty = require('lodash.isempty');
+const awsRequest = require('./awsRequest');
 const { retrieveRestApiId } = require('./restApiId');
 const MAX_PATCH_OPERATIONS_PER_STAGE_UPDATE = 80;
 const BASE_RETRY_DELAY_MS = 500;
@@ -88,23 +89,25 @@ const createPatchForMethod = (path, method, endpointSettings, stageState) => {
     }
   }
 
-  if (endpointSettings.inheritCloudWatchSettingsFromStage && stageState.methodSettings['*/*']) {
-    if (stageState.methodSettings['*/*'].loggingLevel) {
+  const stageMethodSettings = endpointSettings.inheritCloudWatchSettingsFromStage
+    && stageState.methodSettings && stageState.methodSettings['*/*'];
+  if (stageMethodSettings) {
+    if (stageMethodSettings.loggingLevel) {
       patch.push({
         op: 'replace',
         path: `/${patchPath}/logging/loglevel`,
-        value: stageState.methodSettings['*/*'].loggingLevel,
+        value: stageMethodSettings.loggingLevel,
       });
     }
     patch.push({
       op: 'replace',
       path: `/${patchPath}/logging/dataTrace`,
-      value: stageState.methodSettings['*/*'].dataTraceEnabled ? 'true' : 'false',
+      value: stageMethodSettings.dataTraceEnabled ? 'true' : 'false',
     });
     patch.push({
       op: 'replace',
       path: `/${patchPath}/metrics/enabled`,
-      value: stageState.methodSettings['*/*'].metricsEnabled ? 'true' : 'false',
+      value: stageMethodSettings.metricsEnabled ? 'true' : 'false',
     });
   }
   return patch;
@@ -211,13 +214,14 @@ const applyUpdateStageForChunk = async (chunk, serverless, stage, region) => {
   while (attempt < maxRetries) {
     try {
       serverless.cli.log(`[serverless-api-gateway-caching] Updating API Gateway cache settings. Attempt ${attempt + 1}.`);
-      await serverless.providers.aws.request('APIGateway', 'updateStage', chunk, stage, region);
+      await awsRequest(serverless.providers.aws, 'APIGateway', 'updateStage', chunk, {
+        region,
+        legacyArgs: [stage, region],
+      });
       return;
     } catch (error) {
-      // Check for specific error code first, fallback to message check
-      if (
-          (error.code === 'ConflictException' || error.message.includes('A previous change is still in progress'))
-      ) {
+      if (error.code === 'ConflictException' || error.name === 'ConflictException'
+        || error.message.includes('A previous change is still in progress')) {
         attempt++;
         if (attempt >= maxRetries) {
            serverless.cli.log(`[serverless-api-gateway-caching] Maximum retries (${maxRetries}) reached. Failed to update API Gateway cache settings.`);
@@ -245,7 +249,10 @@ const updateStageCacheSettings = async (settings, serverless) => {
 
   let restApiId = await retrieveRestApiId(serverless, settings);
 
-  let stageState = await serverless.providers.aws.request('APIGateway', 'getStage', { restApiId, stageName: settings.stage }, { region: settings.region });
+  let stageState = await awsRequest(serverless.providers.aws, 'APIGateway', 'getStage', {
+    restApiId,
+    stageName: settings.stage,
+  }, { region: settings.region });
 
   let patchOps = createPatchForStage(settings);
 
