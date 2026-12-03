@@ -21,12 +21,7 @@ const restApiExists = async (serverless, settings) => {
     return true;
   }
 
-  try {
-    return Boolean(await retrieveRestApiId(serverless, settings));
-  } catch (error) {
-    serverless.cli.log(`[serverless-api-gateway-caching] Could not retrieve stack because: ${error.message}.`);
-    return false;
-  }
+  return Boolean(await retrieveRestApiId(serverless, settings));
 }
 
 const outputRestApiIdTo = (serverless) => {
@@ -51,7 +46,7 @@ const retrieveRestApiId = async (serverless, settings) => {
     region,
     legacyArgs: [stage, region],
   });
-  const outputs = stack.Stacks[0].Outputs;
+  const outputs = stack.Stacks[0].Outputs || [];
   const restApiKey = outputs.find(({ OutputKey }) => OutputKey === REST_API_ID_KEY)
   if (restApiKey) {
     return restApiKey.OutputValue;

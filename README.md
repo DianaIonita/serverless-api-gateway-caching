@@ -57,9 +57,9 @@ functions:
 
 This plugin only supports REST API, because HTTP API does not support API Gateway Caching at the time of this writing. See [docs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html).
 
-## Open Serverless v4
+## Requirements
 
-Open Serverless v4 uses the plugin's optional AWS SDK dependencies to configure caching. npm installs them by default. Keep optional dependencies enabled when installing the plugin with Open Serverless v4.
+This plugin requires Node.js 22 or later. It works with Serverless Framework 3 and 4, and with Open Serverless v4.
 
 ## Time-to-live, encryption, cache invalidation settings
 

@@ -860,6 +860,21 @@ describe('Updating stage cache settings', () => {
       expect(serverless._logMessages).to.include('[serverless-api-gateway-caching] Updating API Gateway cache settings. Attempt 2.');
     });
 
+    it('should retry when API Gateway throttles the request', async () => {
+      const throttlingError = new Error('Too Many Requests');
+      throttlingError.name = 'TooManyRequestsException';
+
+      const requestStub = sinon.stub(serverless.providers.aws, 'request');
+      requestStub.onFirstCall().rejects(throttlingError);
+      requestStub.onSecondCall().resolves();
+
+      const promise = applyUpdateStageForChunk(chunk, serverless, stage, region);
+      await clock.tickAsync(1000);
+      await promise;
+
+      expect(requestStub.calledTwice).to.be.true;
+    });
+
     it('should fail after max retries on persistent ConflictException', async () => {
       const conflictError = new Error('A previous change is still in progress');
       conflictError.code = 'ConflictException';

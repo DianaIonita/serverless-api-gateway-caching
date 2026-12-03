@@ -221,6 +221,7 @@ const applyUpdateStageForChunk = async (chunk, serverless, stage, region) => {
       return;
     } catch (error) {
       if (error.code === 'ConflictException' || error.name === 'ConflictException'
+        || error.name === 'TooManyRequestsException'
         || error.message.includes('A previous change is still in progress')) {
         attempt++;
         if (attempt >= maxRetries) {
