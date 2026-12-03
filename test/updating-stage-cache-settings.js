@@ -823,10 +823,13 @@ describe('Updating stage cache settings', () => {
 
     it('should call aws.request once on success', async () => {
       const requestStub = sinon.stub(serverless.providers.aws, 'request').resolves();
+      const getAwsSdkV3Config = sinon.stub();
+      serverless.providers.aws.getAwsSdkV3Config = getAwsSdkV3Config;
 
       await applyUpdateStageForChunk(chunk, serverless, stage, region);
 
       expect(requestStub.calledOnce).to.be.true;
+      expect(getAwsSdkV3Config.called).to.be.false;
       expect(requestStub.getCall(0).args[0]).to.equal('APIGateway');
       expect(requestStub.getCall(0).args[1]).to.equal('updateStage');
       expect(requestStub.getCall(0).args[2]).to.deep.equal(chunk);
@@ -857,6 +860,21 @@ describe('Updating stage cache settings', () => {
       expect(serverless._logMessages).to.include('[serverless-api-gateway-caching] Updating API Gateway cache settings. Attempt 2.');
     });
 
+    it('should retry when API Gateway throttles the request', async () => {
+      const throttlingError = new Error('Too Many Requests');
+      throttlingError.name = 'TooManyRequestsException';
+
+      const requestStub = sinon.stub(serverless.providers.aws, 'request');
+      requestStub.onFirstCall().rejects(throttlingError);
+      requestStub.onSecondCall().resolves();
+
+      const promise = applyUpdateStageForChunk(chunk, serverless, stage, region);
+      await clock.tickAsync(1000);
+      await promise;
+
+      expect(requestStub.calledTwice).to.be.true;
+    });
+
     it('should fail after max retries on persistent ConflictException', async () => {
       const conflictError = new Error('A previous change is still in progress');
       conflictError.code = 'ConflictException';
@@ -884,6 +902,8 @@ describe('Updating stage cache settings', () => {
 
       // Mock AWS request to fail with a non-retryable error
       const requestStub = sinon.stub(serverless.providers.aws, 'request').rejects(otherError);
+      const getAwsSdkV3Config = sinon.stub();
+      serverless.providers.aws.getAwsSdkV3Config = getAwsSdkV3Config;
       const errorSpy = sinon.spy(console, 'error'); // Spy on console.error
 
       const promise = applyUpdateStageForChunk(chunk, serverless, stage, region);
@@ -891,6 +911,7 @@ describe('Updating stage cache settings', () => {
       // Assert the promise rejects immediately
       await expect(promise).to.be.rejectedWith(`Failed to update API Gateway cache settings: ${otherError.message}`);
       expect(requestStub.calledOnce).to.be.true; // Should not retry
+      expect(getAwsSdkV3Config.called).to.be.false;
       expect(errorSpy.calledWith('[serverless-api-gateway-caching] Non-retryable error during update:', otherError)).to.be.true;
       errorSpy.restore(); // Restore the spy
     });

@@ -87,7 +87,10 @@ describe('Creating plugin', () => {
     for (let scenario of scenarios) {
       describe(`and ${scenario.description}`, () => {
         let logCalledWith, updateStageCacheSettingsCalled = false;
-        const serverless = { cli: { log: (message) => { logCalledWith = message } } };
+        const serverless = {
+          cli: { log: (message) => { logCalledWith = message } },
+          service: { custom: { apiGatewayCaching: { enabled: true } }, provider: {} }
+        };
         const restApiIdStub = {
           restApiExists: () => scenario.thereIsARestApi,
           outputRestApiIdTo: () => {}

@@ -1,6 +1,7 @@
 'use strict';
 
 const get = require('lodash.get');
+const awsRequest = require('./awsRequest');
 const REST_API_ID_KEY = 'RestApiIdForApigCaching';
 
 const getConfiguredRestApiId = (serverless) => {
@@ -20,14 +21,7 @@ const restApiExists = async (serverless, settings) => {
     return true;
   }
 
-  const stack = await getAlreadyDeployedStack(serverless, settings);
-  if (stack) {
-    const restApiIdFromAlreadyDeployedStack = await retrieveRestApiId(serverless, settings);
-    if (restApiIdFromAlreadyDeployedStack) {
-      return true;
-    }
-  }
-  return false;
+  return Boolean(await retrieveRestApiId(serverless, settings));
 }
 
 const outputRestApiIdTo = (serverless) => {
@@ -40,28 +34,19 @@ const outputRestApiIdTo = (serverless) => {
   };
 };
 
-const getAlreadyDeployedStack = async (serverless, settings) => {
-  try {
-    const stackName = serverless.providers.aws.naming.getStackName(settings.stage);
-    const stack = await serverless.providers.aws.request('CloudFormation', 'describeStacks', { StackName: stackName },
-      settings.stage,
-      settings.region
-    );
-    return stack;
-  }
-  catch (error) {
-    serverless.cli.log(`[serverless-api-gateway-caching] Could not retrieve stack because: ${error.message}.`);
-    return;
-  }
-}
-
 const retrieveRestApiId = async (serverless, settings) => {
   if (settings.restApiId) {
     return settings.restApiId;
   }
 
-  const stack = await getAlreadyDeployedStack(serverless, settings);
-  const outputs = stack.Stacks[0].Outputs;
+  const provider = serverless.providers.aws;
+  const { stage, region } = settings;
+  const stackName = provider.naming.getStackName(stage);
+  const stack = await awsRequest(provider, 'CloudFormation', 'describeStacks', { StackName: stackName }, {
+    region,
+    legacyArgs: [stage, region],
+  });
+  const outputs = stack.Stacks[0].Outputs || [];
   const restApiKey = outputs.find(({ OutputKey }) => OutputKey === REST_API_ID_KEY)
   if (restApiKey) {
     return restApiKey.OutputValue;

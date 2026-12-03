@@ -57,6 +57,10 @@ functions:
 
 This plugin only supports REST API, because HTTP API does not support API Gateway Caching at the time of this writing. See [docs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html).
 
+## Requirements
+
+This plugin requires Node.js 22 or later. It works with Serverless Framework 3 and 4, and with Open Serverless v4.
+
 ## Time-to-live, encryption, cache invalidation settings
 
 You can use the `apiGatewayCaching` section ("global settings") to quickly configure cache time-to-live, data encryption and per-key cache invalidation for all endpoints. The settings are inherited by each endpoint for which caching is enabled.
