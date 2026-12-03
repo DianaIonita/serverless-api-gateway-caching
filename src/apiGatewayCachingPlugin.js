@@ -24,7 +24,13 @@ class ApiGatewayCachingPlugin {
   }
 
   async updateCloudFormationTemplate() {
-    this.thereIsARestApi = await restApiExists(this.serverless, this.settings);
+    try {
+      this.thereIsARestApi = await restApiExists(this.serverless, this.settings);
+    } catch (error) {
+      // packaging may run without AWS access, and there is no REST API in the template to configure
+      this.serverless.cli.log(`[serverless-api-gateway-caching] Could not retrieve stack because: ${error.message}.`);
+      this.thereIsARestApi = false;
+    }
     if (!this.thereIsARestApi) {
       this.serverless.cli.log(`[serverless-api-gateway-caching] No REST API found. Caching settings will not be updated.`);
       return;
@@ -45,6 +51,12 @@ class ApiGatewayCachingPlugin {
       this.createSettings()
     }
 
+    // do nothing if caching settings are not defined
+    if (this.settings.cachingEnabled == undefined) {
+      return;
+    }
+
+    // lookup errors are not caught here: swallowing them would let the deploy succeed without caching configured
     this.thereIsARestApi = await restApiExists(this.serverless, this.settings);
     if (!this.thereIsARestApi) {
       this.serverless.cli.log(`[serverless-api-gateway-caching] No REST API found. Caching settings will not be updated.`);
